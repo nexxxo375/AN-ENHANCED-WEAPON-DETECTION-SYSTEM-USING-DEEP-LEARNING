@@ -1,0 +1,13 @@
+Flask==3.0.3
+PyMySQL==1.1.1
+tensorflow==2.15.1
+numpy==1.26.4
+scikit-learn==1.4.2
+matplotlib==3.8.4
+seaborn==0.13.2
+Pillow==10.3.0
+Werkzeug==3.0.3
+opencv-python>=4.8.0
+imageio>=2.34.0
+imageio-ffmpeg>=0.4.9
+

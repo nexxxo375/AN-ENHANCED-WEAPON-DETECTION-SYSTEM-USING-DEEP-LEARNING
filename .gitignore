@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+*.pyc
+models/*.keras
+static/results/*.png
+static/predictions/*
+uploads/*
+instance/state.json
+

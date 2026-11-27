@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block content %}<section class="page"><div class="container"><div class="panel form-panel"><h2>{{'Administrator' if admin else 'User'}} Login</h2>{% if admin %}<p class="text-danger">Demo: admin / admin</p>{% endif %}<form method="post"><label>Username</label><input class="form-control" name="username" required><label>Password</label><input class="form-control" type="password" name="password" required><button class="btn btn-danger w-100 mt-4">Secure Login</button></form></div></div></section>{% endblock %}
+

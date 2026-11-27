@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% block title %}Video Weapon Detection - WeaponGuard AI{% endblock %}
+{% block content %}
+<section class="page">
+  <div class="container">
+    <div class="d-flex justify-content-center mb-4">
+      <div class="btn-group" role="group">
+        <a href="{{url_for('prediction')}}" class="btn btn-outline-danger"><i class="fa-solid fa-camera"></i> Image Detection</a>
+        <a href="{{url_for('predict_video_route')}}" class="btn btn-danger active"><i class="fa-solid fa-video"></i> Video Clip Detection</a>
+      </div>
+    </div>
+    
+    <h1 class="text-center mb-2">CCTV Video Weapon Detection</h1>
+    <p class="text-center text-secondary mb-4">Upload a surveillance video clip (.mp4, .avi, .mov, .mkv, .webm) to perform automated frame-by-frame weapon scanning.</p>
+
+    {% if state and state.best_model %}
+      <div class="panel form-panel mb-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span>Active Classifier: <b class="text-warning">{{state.best_model}}</b></span>
+          <span class="badge bg-dark border border-secondary text-info"><i class="fa-solid fa-microchip"></i> Batch Inference Enabled</span>
+        </div>
+        <form method="post" enctype="multipart/form-data" id="videoForm" onsubmit="showProcessing()">
+          <label><i class="fa-solid fa-file-video text-danger"></i> Select Video Clip</label>
+          <input class="form-control" type="file" name="video" accept="video/*,.mp4,.avi,.mov,.mkv,.webm,.wmv,.m4v" required id="videoInput">
+          <small class="text-secondary d-block mt-1">Supported formats: MP4, AVI, MOV, MKV, WEBM, WMV. Clip will be processed and annotated with HUD threat alerts.</small>
+          
+          <button class="btn btn-danger btn-lg mt-4 w-100" type="submit" id="submitBtn">
+            <i class="fa-solid fa-shield-virus"></i> Analyze Surveillance Video
+          </button>
+        </form>
+        
+        <div id="processingIndicator" class="text-center mt-4 d-none">
+          <div class="spinner-border text-danger mb-2" role="status"></div>
+          <p class="mb-0 text-warning">Scanning video frames with {{state.best_model}} & generating HUD overlay... Please wait.</p>
+        </div>
+      </div>
+    {% else %}
+      <div class="alert alert-warning text-center">Administrator must train the models first.</div>
+    {% endif %}
+
+    {% if result %}
+      <div class="result {{'safe' if not result.is_danger else 'danger-result'}} mb-4">
+        <div class="d-flex align-items-center gap-3">
+          <i class="fa-solid {{'fa-shield-halved text-success' if not result.is_danger else 'fa-triangle-exclamation text-danger'}} fa-3x"></i>
+          <div>
+            <span class="text-uppercase fw-bold {{'text-success' if not result.is_danger else 'text-danger'}}">
+              {{ 'Security Status: Normal' if not result.is_danger else 'Security Status: CRITICAL WEAPON THREAT' }}
+            </span>
+            <h2 class="mb-1">{{ result.label if result.is_danger else 'No Weapon Detected' }}</h2>
+            <h4 class="mb-2">{{ '%.2f'|format(result.confidence) }}% Peak Confidence</h4>
+            <p class="mb-1">{{ result.message }}</p>
+            <small class="text-secondary">Model: {{ result.model }} | Duration: {{ result.duration_sec }}s | Total Frames: {{ result.total_frames }}</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4 mb-4">
+        <!-- Video Player Column -->
+        <div class="col-lg-7">
+          <div class="panel h-100">
+            <h4 class="mb-3"><i class="fa-solid fa-film text-danger"></i> Annotated Surveillance Video</h4>
+            <div class="video-container" style="position:relative; background:#000; border-radius:12px; overflow:hidden;">
+              <video controls autoplay muted loop playsinline class="w-100" style="max-height:450px; display:block; object-fit:contain; border-radius:12px;">
+                <source src="{{ video_url }}" type="video/mp4">
+                Your browser does not support the video tag.
+              </video>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-3">
+              <span class="text-secondary small"><i class="fa-solid fa-circle-check text-success"></i> Video overlaid with detection HUD and alert boundaries</span>
+              <a href="{{ video_url }}" download class="btn btn-sm btn-outline-light"><i class="fa-solid fa-download"></i> Download Video</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detection Summary & Evidence Column -->
+        <div class="col-lg-5">
+          <div class="panel h-100 d-flex flex-column justify-content-between">
+            <div>
+              <h4 class="mb-3"><i class="fa-solid fa-crosshairs text-danger"></i> Peak Threat Snapshot</h4>
+              <div class="text-center mb-3">
+                <img src="{{ thumbnail_url }}" alt="Peak Threat Snapshot" class="img-fluid rounded border border-secondary" style="max-height:220px; object-fit:contain; width:100%;">
+                <small class="text-secondary d-block mt-1">Snapshot captured at {{ result.peak_time }}s (Peak Threat)</small>
+              </div>
+
+              <div class="row g-2 mb-3">
+                <div class="col-6">
+                  <div class="mini">
+                    <span>FRAMES ANALYZED</span>
+                    <b>{{ result.total_frames }}</b>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="mini">
+                    <span>THREAT FRAMES</span>
+                    <b class="{{ 'text-danger' if result.weapon_frames > 0 else 'text-success' }}">{{ result.weapon_frames }} ({{ result.weapon_percentage }}%)</b>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="mini">
+                    <span>PEAK CONFIDENCE</span>
+                    <b>{{ '%.1f'|format(result.confidence) }}%</b>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="mini">
+                    <span>CLIP DURATION</span>
+                    <b>{{ result.duration_sec }}s</b>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {% if result.is_danger %}
+              <div class="alert alert-danger mb-0 py-2">
+                <i class="fa-solid fa-bell"></i> <strong>Alert logged to database.</strong> Authorized personnel notified.
+              </div>
+            {% else %}
+              <div class="alert alert-success mb-0 py-2">
+                <i class="fa-solid fa-shield-check"></i> <strong>All frames clear.</strong> Normal surveillance active.
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      {% if result.timeline and result.timeline|length > 0 %}
+        <div class="panel mb-4">
+          <h4 class="mb-3"><i class="fa-solid fa-clock-rotate-left text-danger"></i> Threat Occurrence Timeline</h4>
+          <div class="table-responsive">
+            <table class="table table-dark table-striped align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Frame #</th>
+                  <th>Identified Weapon</th>
+                  <th>Confidence</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for event in result.timeline %}
+                  <tr>
+                    <td><span class="badge bg-secondary font-monospace">{{ event.time }} ({{ event.seconds }}s)</span></td>
+                    <td>{{ event.frame }}</td>
+                    <td><span class="badge text-bg-danger">{{ event.label }}</span></td>
+                    <td><b>{{ event.confidence }}%</b></td>
+                    <td><span class="text-danger"><i class="fa-solid fa-triangle-exclamation"></i> Threat Detected</span></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% endif %}
+
+    {% endif %}
+  </div>
+</section>
+
+<script>
+function showProcessing() {
+  var fileInput = document.getElementById('videoInput');
+  if (fileInput && fileInput.files.length > 0) {
+    document.getElementById('submitBtn').disabled = true;
+    document.getElementById('submitBtn').innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Analyzing Video...';
+    document.getElementById('processingIndicator').classList.remove('d-none');
+  }
+}
+</script>
+{% endblock %}

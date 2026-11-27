@@ -1,0 +1,39 @@
+{% extends 'base.html' %}{% block content %}
+<section class="page">
+  <div class="container">
+    <div class="d-flex justify-content-center mb-4">
+      <div class="btn-group" role="group">
+        <a href="{{url_for('prediction')}}" class="btn btn-danger active"><i class="fa-solid fa-camera"></i> Image Detection</a>
+        <a href="{{url_for('predict_video_route')}}" class="btn btn-outline-danger"><i class="fa-solid fa-video"></i> Video Clip Detection</a>
+      </div>
+    </div>
+    <h1 class="text-center mb-2">Weapon Image Detection</h1>
+    <p class="text-center text-secondary mb-4">Upload a single CCTV or camera snapshot to analyze with deep learning.</p>
+    {% if state and state.best_model %}
+      <div class="panel form-panel">
+        <p>Active model: <b class="text-warning">{{state.best_model}}</b></p>
+        <form method="post" enctype="multipart/form-data">
+          <label>Select CCTV or normal image (.jpg, .jpeg, .png, .webp, .bmp)</label>
+          <input class="form-control" type="file" name="image" accept="image/*" required>
+          <button class="btn btn-danger btn-lg mt-4 w-100"><i class="fa-solid fa-crosshairs"></i> Detect Weapon</button>
+        </form>
+      </div>
+    {% else %}
+      <div class="alert alert-warning text-center">Administrator must train the models first.</div>
+    {% endif %}
+    {% if result %}
+      <div class="result {{'safe' if result.label=='No_Weapon' else 'danger-result'}}">
+        <img src="{{image_url}}" alt="Prediction Image">
+        <div>
+          <span>Predicted Result</span>
+          <h2>{{result.label}}</h2>
+          <h4>{{'%.2f'|format(result.confidence)}}% Confidence</h4>
+          <p>{{result.message}}</p>
+          <small>Model: {{result.model}}</small>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
